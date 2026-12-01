@@ -63,3 +63,37 @@ FROM STREAM read_files(
   header => true,
   inferColumnTypes => true
 );
+
+-- ---------------------------------------------------------
+-- 5. SŁOWNIK KURSÓW I KIERUNKÓW JAZDY (CSV)
+-- ---------------------------------------------------------
+CREATE OR REFRESH STREAMING TABLE bronze_gtfs_trips
+COMMENT 'Surowe definicje kursów (trip_id -> route_id, kierunek headsign) z GTFS'
+AS
+SELECT
+  *,
+  current_timestamp() AS _bronze_ingested_at,
+  _metadata.file_path AS _source_file
+FROM STREAM read_files(
+  '/Volumes/krakow_transit/landing/raw_gtfs/static_trips',
+  format => 'csv',
+  header => true,
+  inferColumnTypes => true
+);
+
+-- ---------------------------------------------------------
+-- 6. ROZKŁAD JAZDY NA PRZYSTANKACH (CSV)
+-- ---------------------------------------------------------
+CREATE OR REFRESH STREAMING TABLE bronze_gtfs_stop_times
+COMMENT 'Surowy rozkład jazdy (planowane godziny przyjazdu i odjazdu) z GTFS'
+AS
+SELECT
+  *,
+  current_timestamp() AS _bronze_ingested_at,
+  _metadata.file_path AS _source_file
+FROM STREAM read_files(
+  '/Volumes/krakow_transit/landing/raw_gtfs/static_stop_times',
+  format => 'csv',
+  header => true,
+  inferColumnTypes => true
+);
