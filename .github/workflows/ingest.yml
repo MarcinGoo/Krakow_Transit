@@ -34,4 +34,4 @@ jobs:
           DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
           PIPELINE_ID: ${{ secrets.PIPELINE_ID }}
           ITERATIONS: ${{ github.event.inputs.iterations || '60' }}
-        run: python ingest_to_databricks.py
+        run: python src/ingestion/ingest_to_databricks.py
