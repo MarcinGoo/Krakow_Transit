@@ -28,6 +28,13 @@ def upload_bytes(content: bytes, volume_path: str):
 
 
 def sync_static_gtfs():
+  static_files = {
+      "stops.txt": "static_stops/stops",
+      "routes.txt": "static_routes/routes",
+      "trips.txt": "static_trips/trips",
+      "stop_times.txt": "static_stop_times/stop_times",
+  }
+
   for prefix, url in [
       ("BUS", URLS["bus_static"]),
       ("TRAM", URLS["tram_static"]),
@@ -35,17 +42,16 @@ def sync_static_gtfs():
     r = requests.get(url, timeout=30)
     r.raise_for_status()
     with zipfile.ZipFile(io.BytesIO(r.content)) as z:
-      if "stops.txt" in z.namelist():
-        upload_bytes(
-            z.read("stops.txt"), f"{BASE_VOLUME}/static_stops/stops_{prefix}.csv"
-        )
-      if "routes.txt" in z.namelist():
-        upload_bytes(
-            z.read("routes.txt"),
-            f"{BASE_VOLUME}/static_routes/routes_{prefix}.csv",
-        )
-  print("Zsynchronizowano słowniki statyczne GTFS.")
-
+      available = set(z.namelist())
+      for txt_name, target_prefix in static_files.items():
+        if txt_name in available:
+          upload_bytes(
+              z.read(txt_name), f"{BASE_VOLUME}/{target_prefix}_{prefix}.csv"
+          )
+  print(
+      "Zsynchronizowano komplet słowników statycznych GTFS (stops, routes,"
+      " trips, stop_times)."
+  )
 
 def fetch_positions(url: str, v_type: str) -> list[dict]:
   r = requests.get(url, timeout=15)
