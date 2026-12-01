@@ -156,3 +156,67 @@ SELECT
   bearing,
   speed_mps
 FROM STREAM bronze.bronze_vehicle_positions;
+
+
+-- -------------------------------------------------------------
+-- 6. WYMIAR: KURSY I KIERUNKI (dim_trip) – AUTO CDC (SCD TYPE 1)
+--    Mapuje trip_id na kierunek jazdy (trip_headsign) oraz linię.
+-- -------------------------------------------------------------
+CREATE OR REFRESH STREAMING TABLE dim_trip (
+  trip_id STRING,
+  route_id STRING,
+  service_id STRING,
+  trip_headsign STRING,
+  direction_id INT,
+  _bronze_ingested_at TIMESTAMP
+)
+COMMENT 'Słownik kursów z kierunkami jazdy (SCD Type 1)';
+
+CREATE FLOW dim_trip_cdc_flow AS
+AUTO CDC INTO dim_trip
+FROM (
+  SELECT
+    CAST(trip_id AS STRING) AS trip_id,
+    CAST(route_id AS STRING) AS route_id,
+    CAST(service_id AS STRING) AS service_id,
+    trip_headsign,
+    TRY_CAST(direction_id AS INT) AS direction_id,
+    _bronze_ingested_at
+  FROM STREAM(bronze.bronze_gtfs_trips)
+  WHERE trip_id IS NOT NULL
+)
+KEYS (trip_id)
+SEQUENCE BY _bronze_ingested_at
+COLUMNS * EXCEPT (_bronze_ingested_at)
+STORED AS SCD TYPE 1;
+
+-- -------------------------------------------------------------
+-- 7. TABELA ROZKŁADOWA: PLANOWANE ODJAZDY (fact_scheduled_stop_times)
+--    Materialized View z deduplikacją do najnowszego zrzutu rozkładu.
+--    Umożliwia porównanie planu z rzeczywistością (Ghost Buses).
+-- -------------------------------------------------------------
+CREATE OR REFRESH MATERIALIZED VIEW fact_scheduled_stop_times
+COMMENT 'Aktualny rozkład jazdy: planowane czasy przyjazdu i odjazdu na przystankach'
+AS
+WITH ranked AS (
+  SELECT
+    CAST(trip_id AS STRING) AS trip_id,
+    CAST(stop_id AS STRING) AS stop_id,
+    TRY_CAST(stop_sequence AS INT) AS stop_sequence,
+    arrival_time AS scheduled_arrival_time,
+    departure_time AS scheduled_departure_time,
+    ROW_NUMBER() OVER (
+      PARTITION BY trip_id, stop_sequence
+      ORDER BY _bronze_ingested_at DESC, _source_file DESC
+    ) AS rn
+  FROM bronze.bronze_gtfs_stop_times
+  WHERE trip_id IS NOT NULL AND stop_id IS NOT NULL
+)
+SELECT
+  trip_id,
+  stop_id,
+  stop_sequence,
+  scheduled_arrival_time,
+  scheduled_departure_time
+FROM ranked
+WHERE rn = 1;
