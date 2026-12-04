@@ -9,7 +9,7 @@ on:
         default: '60'
   schedule:
     # 06:30 UTC = 07:30 czasu polskiego (CET) w dni robocze (pon-pt)
-    - cron: '30 6 * * 1-5'
+    - cron: '17 6 * * 1-5'
 
 jobs:
   run-ingestion:
