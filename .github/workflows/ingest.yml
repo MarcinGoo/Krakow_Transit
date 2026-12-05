@@ -1,20 +1,22 @@
-name: Krakow GTFS 1-Hour Ingestion
+name: Krakow GTFS 2-Hour Ingestion
 
 on:
   workflow_dispatch: # Ręczny przycisk "Run workflow" w zakładce Actions
     inputs:
       iterations:
-        description: 'Ile minut pobierać dane (np. 60 = 1 godzina)'
+        description: 'Ile minut pobierać dane (np. 120 = 2 godziny)'
         required: true
-        default: '60'
+        default: '120'
   schedule:
-    # 06:30 UTC = 07:30 czasu polskiego (CET) w dni robocze (pon-pt)
-    - cron: '17 6 * * 1-5'
+    # 06:00 UTC = 07:00 czasu polskiego (CET) w dni robocze (pon-pt) -> zbiera 07:00 - 09:00
+    - cron: '0 6 * * 1-5'
+    # 14:30 UTC = 15:30 czasu polskiego (CET) w dni robocze (pon-pt) -> zbiera 15:30 - 17:30
+    - cron: '30 14 * * 1-5'
 
 jobs:
   run-ingestion:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 145
 
     steps:
       - name: Pobierz kod z repozytorium
@@ -28,10 +30,10 @@ jobs:
       - name: Zainstaluj biblioteki
         run: pip install requests gtfs-realtime-bindings databricks-sdk
 
-      - name: Zbieraj dane przez 1h i wyślij do Databricks
+      - name: Zbieraj dane przez 2h i wyślij do Databricks
         env:
           DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
           DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
           PIPELINE_ID: ${{ secrets.PIPELINE_ID }}
-          ITERATIONS: ${{ github.event.inputs.iterations || '60' }}
+          ITERATIONS: ${{ github.event.inputs.iterations || '120' }}
         run: python src/ingestion/ingest_to_databricks.py
