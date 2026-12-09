@@ -43,6 +43,7 @@ def sync_static_gtfs():
         "stop_times.txt": "static_stop_times/stop_times",
     }
 
+    now_tag = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M")
     for prefix, url in [
         ("BUS", URLS["bus_static"]),
         ("TRAM", URLS["tram_static"]),
@@ -53,12 +54,10 @@ def sync_static_gtfs():
             available = set(z.namelist())
             for txt_name, target_prefix in static_files.items():
                 if txt_name in available:
-                    upload_bytes(
-                        z.read(txt_name), f"{BASE_VOLUME}/{target_prefix}_{prefix}.csv"
-                    )
+                    target_path = f"{BASE_VOLUME}/{target_prefix}_{prefix}_{now_tag}.csv"
+                    upload_bytes(z.read(txt_name), target_path)
     print(
-        "Zsynchronizowano komplet słowników statycznych GTFS (stops, routes,"
-        " trips, stop_times)."
+        f"Zsynchronizowano komplet słowników statycznych GTFS z tagiem czasowym {now_tag} (stops, routes, trips, stop_times)."
     )
 
 
